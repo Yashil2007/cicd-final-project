@@ -1,0 +1,52 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: cleanup
+spec:
+  description: Cleans up the workspace directory before running pipeline steps.
+  workspaces:
+    - name: source
+  steps:
+    - name: clean
+      image: alpine:latest
+      workspaces:
+        - name: source
+          path: /workspace/source
+      script: |
+        #!/bin/sh
+        echo "Cleaning up workspace contents..."
+        rm -rf /workspace/source/* /workspace/source/.* 2>/dev/null || true
+        echo "Workspace cleaned successfully."
+
+---
+
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: nose
+spec:
+  description: Runs Python unit tests using nose in the OpenShift Tekton pipeline.
+  workspaces:
+    - name: source
+  params:
+    - name: args
+      type: string
+      default: "-v"
+  steps:
+    - name: run-tests
+      image: python:3.9-slim
+      workspaces:
+        - name: source
+          path: /workspace/source
+      workingDir: /workspace/source
+      script: |
+        #!/bin/sh
+        set -e
+        echo "Installing test requirements..."
+        pip install --upgrade pip
+        pip install nose
+        if [ -f requirements.txt ]; then
+          pip install -r requirements.txt
+        fi
+        echo "Running nose tests..."
+        nosetests $(params.args)
